@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import math
 from copy import deepcopy
 from pathlib import Path
 from typing import Any
@@ -8,6 +9,7 @@ from typing import Any
 from PySide6.QtCore import QStandardPaths
 
 from folderbox.atomic_io import atomic_write_text
+from folderbox.ui.theme import normalize_accent_color, normalize_theme_mode
 
 
 DEFAULT_WINDOW_STATE: dict[str, Any] = {
@@ -36,6 +38,52 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "active_workspace": "",
     "snap_enabled": True,
 }
+
+
+def normalize_box_state(raw: dict[str, Any]) -> dict[str, Any]:
+    """Normalize persisted fields before passing them to Qt."""
+    state = deepcopy(DEFAULT_WINDOW_STATE)
+
+    def integer(key: str, lower: int, upper: int) -> int:
+        value = raw.get(key)
+        if isinstance(value, bool):
+            return state[key]
+        try:
+            number = int(value)
+        except (TypeError, ValueError, OverflowError):
+            return state[key]
+        return number if lower <= number <= upper else state[key]
+
+    for key in ("x", "y"):
+        state[key] = integer(key, -1_000_000, 1_000_000)
+    state["width"] = integer("width", 320, 32_768)
+    state["height"] = integer("height", 340, 32_768)
+    icon_size = integer("icon_size", 1, 256)
+    state["icon_size"] = min((32, 40, 48, 56), key=lambda size: abs(size - icon_size))
+
+    value = raw.get("background_opacity")
+    if not isinstance(value, bool):
+        try:
+            opacity = float(value)
+        except (TypeError, ValueError, OverflowError):
+            pass
+        else:
+            if math.isfinite(opacity):
+                state["background_opacity"] = max(0.2, min(1.0, opacity))
+
+    for key in ("locked", "always_on_top", "edge_peek_enabled"):
+        if isinstance(raw.get(key), bool):
+            state[key] = raw[key]
+
+    for key in ("folder", "box_title", "view_mode", "theme_mode", "accent_color"):
+        if isinstance(raw.get(key), str):
+            state[key] = raw[key]
+
+    if state["view_mode"] not in {"icons", "details"}:
+        state["view_mode"] = "icons"
+    state["theme_mode"] = normalize_theme_mode(state["theme_mode"])
+    state["accent_color"] = normalize_accent_color(state["accent_color"])
+    return state
 
 
 class ConfigManager:
@@ -86,6 +134,8 @@ class ConfigManager:
             # Never replace a good backup with an unreadable primary.
             pass
         else:
+            if previous == payload:
+                return
             atomic_write_text(self.backup_path, previous)
         atomic_write_text(self.config_path, payload)
 

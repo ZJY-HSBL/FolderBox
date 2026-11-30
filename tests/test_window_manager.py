@@ -490,3 +490,41 @@ def test_display_recovery_persists_only_changed_layout(tmp_path) -> None:
     manager.windows = [DisplayWindow(False)]
     manager._recover_display_layout()
     assert saved == [True]
+
+
+def test_normalizes_malformed_workspace_fields(tmp_path) -> None:
+    manager = WindowManager(FakeApp(), ConfigManager(tmp_path / "config.json"))
+    states = manager._normalize_window_states([
+        {"x": "bad", "y": -600, "width": 10**30, "height": [],
+         "background_opacity": "NaN", "icon_size": float("inf"), "locked": "false",
+         "always_on_top": "true", "folder": {}, "box_title": "Keep",
+         "theme_mode": "unknown", "view_mode": "other", "accent_color": "invalid"},
+        {"x": 0, "y": "-42", "width": "640", "height": 720,
+         "background_opacity": 1.5, "icon_size": 47, "locked": True},
+    ])
+    assert states[0] == {
+        "folder": "", "x": 200, "y": -600, "width": 420, "height": 520,
+        "always_on_top": False, "background_opacity": 0.72, "view_mode": "icons",
+        "box_title": "Keep", "locked": False, "theme_mode": "light",
+        "accent_color": "#3b82f6", "icon_size": 40, "edge_peek_enabled": False,
+    }
+    assert (states[1]["x"], states[1]["y"], states[1]["width"]) == (0, -42, 640)
+    assert states[1]["background_opacity"] == 1.0
+    assert states[1]["icon_size"] == 48
+    assert states[1]["locked"] is True
+
+
+def test_import_workspace_recovers_malformed_box_fields(tmp_path) -> None:
+    import json
+
+    manager = WindowManager(FakeApp(), ConfigManager(tmp_path / "config.json"))
+    path = tmp_path / "invalid-fields.json"
+    path.write_text(json.dumps({
+        "format": "folderbox-workspace", "version": 1, "name": "Recovered",
+        "windows": [{"x": [], "background_opacity": "Infinity", "box_title": "Keep"}],
+    }), encoding="utf-8")
+    assert manager.import_workspace(path) == "Recovered"
+    state = manager.config.get("workspaces")["Recovered"][0]
+    assert state["x"] == 200
+    assert state["background_opacity"] == 0.72
+    assert state["box_title"] == "Keep"

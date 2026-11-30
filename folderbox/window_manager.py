@@ -10,7 +10,7 @@ from uuid import uuid4
 from PySide6.QtCore import QPoint, QRect, QTimer
 from PySide6.QtWidgets import QApplication
 
-from folderbox.config_manager import ConfigManager, DEFAULT_WINDOW_STATE
+from folderbox.config_manager import ConfigManager, DEFAULT_WINDOW_STATE, normalize_box_state
 from folderbox.desktop_layout import best_screen_geometry, layout_rectangles, placement_position, snapped_position
 from folderbox.main_window import MainWindow
 from folderbox.utils import path_exists
@@ -758,55 +758,8 @@ class WindowManager:
         for item in raw_states:
             if not isinstance(item, dict):
                 continue
-            folder = str(item.get("folder", "") or "")
-            if folder and not path_exists(folder):
-                folder = ""
-            states.append(
-                {
-                    "folder": folder,
-                    "x": int(item["x"]) if item.get("x") is not None else DEFAULT_WINDOW_STATE["x"],
-                    "y": int(item["y"]) if item.get("y") is not None else DEFAULT_WINDOW_STATE["y"],
-                    "width": int(
-                        item.get("width", DEFAULT_WINDOW_STATE["width"])
-                        or DEFAULT_WINDOW_STATE["width"]
-                    ),
-                    "height": int(
-                        item.get("height", DEFAULT_WINDOW_STATE["height"])
-                        or DEFAULT_WINDOW_STATE["height"]
-                    ),
-                    "always_on_top": bool(
-                        item.get("always_on_top", DEFAULT_WINDOW_STATE["always_on_top"])
-                    ),
-                    "background_opacity": float(
-                        item.get(
-                            "background_opacity",
-                            DEFAULT_WINDOW_STATE["background_opacity"],
-                        )
-                    ),
-                    "view_mode": str(
-                        item.get("view_mode", DEFAULT_WINDOW_STATE["view_mode"])
-                        or DEFAULT_WINDOW_STATE["view_mode"]
-                    ),
-                    "box_title": str(item.get("box_title", "") or ""),
-                    "locked": bool(item.get("locked", False)),
-                    "theme_mode": str(
-                        item.get("theme_mode", DEFAULT_WINDOW_STATE["theme_mode"])
-                        or DEFAULT_WINDOW_STATE["theme_mode"]
-                    ),
-                    "accent_color": str(
-                        item.get("accent_color", DEFAULT_WINDOW_STATE["accent_color"])
-                        or DEFAULT_WINDOW_STATE["accent_color"]
-                    ),
-                    "icon_size": int(
-                        item.get("icon_size", DEFAULT_WINDOW_STATE["icon_size"])
-                        or DEFAULT_WINDOW_STATE["icon_size"]
-                    ),
-                    "edge_peek_enabled": bool(
-                        item.get(
-                            "edge_peek_enabled",
-                            DEFAULT_WINDOW_STATE["edge_peek_enabled"],
-                        )
-                    ),
-                }
-            )
+            state = normalize_box_state(item)
+            if state["folder"] and not path_exists(state["folder"]):
+                state["folder"] = ""
+            states.append(state)
         return states

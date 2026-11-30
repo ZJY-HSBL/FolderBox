@@ -150,3 +150,36 @@ def test_invalid_encoding_without_backup_uses_defaults(tmp_path) -> None:
     path = tmp_path / "config.json"
     path.write_bytes(b"\xff")
     assert ConfigManager(path).get("windows") == []
+
+
+def test_unchanged_save_keeps_previous_distinct_backup(tmp_path, monkeypatch) -> None:
+    from folderbox import config_manager
+
+    path = tmp_path / "config.json"
+    manager = ConfigManager(path)
+    manager.set("active_workspace", "First")
+    manager.save()
+    manager.set("active_workspace", "Second")
+    manager.save()
+
+    def unexpected_write(*args):
+        raise AssertionError("unchanged config should not be written")
+
+    monkeypatch.setattr(config_manager, "atomic_write_text", unexpected_write)
+    manager.save()
+    assert json.loads(manager.backup_path.read_text(encoding="utf-8"))["active_workspace"] == "First"
+
+
+def test_first_save_is_not_skipped(tmp_path) -> None:
+    manager = ConfigManager(tmp_path / "config.json")
+    manager.save()
+    assert manager.config_path.exists()
+    assert not manager.backup_path.exists()
+
+
+def test_unchanged_memory_repairs_corrupt_primary(tmp_path) -> None:
+    manager = ConfigManager(tmp_path / "config.json")
+    manager.save()
+    manager.config_path.write_text("broken", encoding="utf-8")
+    manager.save()
+    assert json.loads(manager.config_path.read_text(encoding="utf-8"))["windows"] == []

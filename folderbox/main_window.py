@@ -48,7 +48,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from folderbox.config_manager import ConfigManager
+from folderbox.config_manager import ConfigManager, normalize_box_state
 from folderbox.desktop_layout import recover_window_geometry
 from folderbox.edge_peek import detect_edge, safe_collapsed_position
 from folderbox.file_model import FolderFileModel
@@ -134,7 +134,7 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.config = config
         self.manager = manager
-        self.initial_state = initial_state or {}
+        self.initial_state = normalize_box_state(initial_state) if initial_state else {}
         self.instance_offset = instance_offset
         self.file_model = FolderFileModel()
         self.current_folder = ""
