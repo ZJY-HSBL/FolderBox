@@ -5,6 +5,38 @@ import math
 from PySide6.QtCore import QPoint, QRect, QSize
 
 
+def best_screen_geometry(window: QRect, screens: list[QRect]) -> QRect | None:
+    """Choose the screen with greatest overlap; first screen wins ties."""
+    valid = [screen for screen in screens if screen.isValid()]
+    if not valid:
+        return None
+
+    def overlap(screen: QRect) -> int:
+        intersection = window.intersected(screen)
+        return intersection.width() * intersection.height() if intersection.isValid() else 0
+
+    return max(valid, key=overlap)
+
+
+def recover_window_geometry(
+    window: QRect,
+    screens: list[QRect],
+    minimum_size: QSize | None = None,
+) -> QRect:
+    """Keep restored windows accessible within a current screen's work area."""
+    screen = best_screen_geometry(window, screens)
+    if screen is None:
+        return QRect(window)
+
+    if minimum_size is None:
+        minimum_size = QSize(320, 340)
+    width = max(minimum_size.width(), min(window.width(), screen.width()))
+    height = max(minimum_size.height(), min(window.height(), screen.height()))
+    x = max(screen.left(), min(window.x(), screen.left() + screen.width() - width))
+    y = max(screen.top(), min(window.y(), screen.top() + screen.height() - height))
+    return QRect(x, y, width, height)
+
+
 def _nearest(value: int, candidates: list[int], threshold: int) -> int:
     if not candidates:
         return value

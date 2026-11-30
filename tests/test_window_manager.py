@@ -461,3 +461,9 @@ def test_automatic_checkpoint_retention_preserves_manual_points(tmp_path) -> Non
     assert len(automatic) == 10
     assert [item["label"] for item in automatic] == [f"Auto {i}" for i in range(2, 12)]
     assert [item["id"] for item in manual] == [manual_id]
+
+
+def test_normalized_workspace_preserves_zero_and_negative_coordinates(tmp_path) -> None:
+    manager = WindowManager(FakeApp(), ConfigManager(tmp_path / "config.json"))
+    states = manager._normalize_window_states([{"x": 0, "y": 0}, {"x": -1280, "y": 0}])
+    assert [(state["x"], state["y"]) for state in states] == [(0, 0), (-1280, 0)]
