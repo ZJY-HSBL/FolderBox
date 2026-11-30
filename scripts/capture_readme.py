@@ -1,4 +1,4 @@
-"""Capture real FolderBox Qt widgets with synthetic demo files on Windows CI."""
+"""Capture real FolderBox Qt widgets with synthetic demo files on desktop Qt."""
 
 import base64
 import os
@@ -21,22 +21,29 @@ OUTPUT = Path(__file__).resolve().parents[1] / "images" / "screenshots"
 
 
 def configure_font(app: QApplication) -> None:
-    if app.platformName() != "windows":
-        raise RuntimeError(f"Expected native Windows Qt platform, got {app.platformName()}")
-    candidates = ["Microsoft YaHei UI", "Microsoft YaHei", "SimSun"]
+    platform = app.platformName()
+    if platform not in {"windows", "xcb"}:
+        raise RuntimeError(f"Expected desktop Qt platform, got {platform}")
+    candidates = ["Microsoft YaHei UI", "Microsoft YaHei", "SimSun", "Noto Sans CJK SC"]
     font_file = os.environ.get("FOLDERBOX_CAPTURE_FONT")
     if font_file:
+        raw_file = QRawFont(font_file, 14)
+        print(f"Font file valid: {raw_file.isValid()}; family: {raw_file.familyName()}")
         font_id = QFontDatabase.addApplicationFont(font_file)
+        print(f"Application font id: {font_id}")
         if font_id >= 0:
-            candidates.extend(QFontDatabase.applicationFontFamilies(font_id))
+            candidates = QFontDatabase.applicationFontFamilies(font_id) + candidates
+    glyphs = "FolderBox文件夹管理恢复点"
     for family in candidates:
         font = QFont(family, 10)
         raw = QRawFont.fromFont(font)
-        if raw.isValid() and all(raw.supportsCharacter(ord(char)) for char in "FolderBox 文件夹管理恢复点"):
+        missing = [hex(ord(char)) for char in glyphs if not raw.supportsCharacter(ord(char))]
+        print(f"Font candidate {family!r}: actual={raw.familyName()!r}; valid={raw.isValid()}; missing={missing}")
+        if raw.isValid() and not missing:
             app.setFont(font)
-            if not all(QFontMetrics(app.font()).inFont(char) for char in "FolderBox 文件夹管理恢复点"):
+            if not all(QFontMetrics(app.font()).inFont(char) for char in glyphs):
                 continue
-            print(f"Native Qt platform: {app.platformName()}; font: {raw.familyName()}")
+            print(f"Qt desktop platform: {platform}; font: {raw.familyName()}")
             return
     raise RuntimeError("No verified font with both Latin and Simplified Chinese glyphs")
 
