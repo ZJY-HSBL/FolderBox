@@ -528,3 +528,27 @@ def test_import_workspace_recovers_malformed_box_fields(tmp_path) -> None:
     assert state["x"] == 200
     assert state["background_opacity"] == 0.72
     assert state["box_title"] == "Keep"
+
+
+def test_busy_workspace_blocks_switch_restore_and_quit_without_mutation(tmp_path) -> None:
+    config = ConfigManager(tmp_path / "config.json")
+    manager = WindowManager(FakeApp(), config)
+
+    class BusyWindow(FakeWindow):
+        def has_pending_file_task(self):
+            return True
+
+    window = BusyWindow({"box_title": "Active"})
+    manager.windows = [window]
+    manager.save_workspace("Active")
+    config.set("workspaces", {"Active": [{"box_title": "Active"}], "Other": [{"box_title": "Other"}]})
+    checkpoint = manager.create_workspace_checkpoint("Active", "Stable")
+    before = config.config_path.read_bytes()
+
+    assert manager.has_pending_file_tasks()
+    assert not manager.load_workspace("Other")
+    assert not manager.restore_workspace_checkpoint("Active", checkpoint)
+    assert not manager.quit()
+    assert manager.windows == [window]
+    assert manager.active_workspace() == "Active"
+    assert config.config_path.read_bytes() == before

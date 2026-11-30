@@ -89,7 +89,7 @@ class TrayController:
         self.snap_action.toggled.connect(self.manager.set_snap_enabled)
         self.startup_action.triggered.connect(self.set_startup)
         self.shell_action.triggered.connect(self.set_shell_integration)
-        self.quit_action.triggered.connect(self.manager.quit)
+        self.quit_action.triggered.connect(self.quit)
         self.menu.aboutToShow.connect(self.refresh_workspace_menu)
         self.tray.activated.connect(self._on_activated)
 
@@ -185,6 +185,10 @@ class TrayController:
         if not self.manager.load_workspace(name):
             QMessageBox.warning(None, "切换工作区失败", f"无法加载工作区：{name}")
         self.refresh_workspace_menu()
+
+    def quit(self) -> None:
+        if not self.manager.quit():
+            QMessageBox.warning(None, "暂不能退出", "文件操作尚未结束，请完成后再退出 FolderBox。")
 
     def set_startup(self, enabled: bool) -> None:
         try:
