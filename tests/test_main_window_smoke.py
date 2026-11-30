@@ -1,4 +1,5 @@
 import os
+from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -147,14 +148,15 @@ def test_old_move_does_not_clear_new_clipboard_selection(tmp_path) -> None:
     try:
         window._set_clipboard_paths(paths, "move")
         previous = window._clipboard_token()
+        assert previous
         window._set_clipboard_paths(paths, "copy")
         window._finish_transfer(([path], []), "移动", True, previous)
         assert window._clipboard_action() == "copy"
-        assert window.clipboard_paths() == paths
+        assert [Path(item) for item in window.clipboard_paths()] == [path]
 
         window._set_clipboard_paths(paths, "move")
         current = window._clipboard_token()
-        assert current != previous
+        assert current and current != previous
         window._finish_transfer(([path], []), "移动", True, previous)
         assert window._clipboard_token() == current
         window._finish_transfer(([path], []), "移动", True, current)
