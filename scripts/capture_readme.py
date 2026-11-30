@@ -71,7 +71,7 @@ def main() -> None:
     configure_font(app)
     app.setQuitOnLastWindowClosed(False)
 
-    with TemporaryDirectory(prefix="FolderBox-demo-") as temporary:
+    with TemporaryDirectory(prefix="FB-", dir=Path.cwd().anchor) as temporary:
         root = Path(temporary)
         demo = root / "Research"
         demo.mkdir()
@@ -84,7 +84,7 @@ def main() -> None:
         box = manager.create_window(
             initial_state={
                 "folder": str(demo), "box_title": "Research",
-                "width": 660, "height": 520, "background_opacity": 1.0,
+                "width": 860, "height": 560, "background_opacity": 1.0,
                 "theme_mode": "light", "icon_size": 48, "view_mode": "icons",
             },
             show=True,
