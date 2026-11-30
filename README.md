@@ -35,23 +35,9 @@ Latest stable release: **v1.12.0** · Windows · Python runtime bundled in both 
 
 ## Screenshots / 实际运行截图
 
-The original desktop capture shows FolderBox in use; filenames were redacted for privacy. The additional captures are taken from live FolderBox Qt widgets running on Windows CI, using synthetic folders and files. They are not mockups or AI-generated images. Offscreen widget captures do not show the Windows desktop or native window shadows.
-
-原始桌面截图中的文件名已做隐私处理。新增图片来自 Windows CI 中真实运行的 FolderBox Qt 界面，使用演示文件和目录；不是效果图或 AI 生成图。离屏窗口截图不包含 Windows 桌面背景与系统窗口阴影。
-
 ![Original desktop screenshot / 原始桌面截图](images/example.png)
 
-| Icon view / 图标视图 | Detail view / 深色详细视图 |
-| --- | --- |
-| ![Running FolderBox icon view](images/screenshots/01-icon-view.png) | ![Running FolderBox dark detail view](images/screenshots/02-detail-view.png) |
-
-| Workspace manager / 工作区管理 | Quick Switcher / 快速切换 |
-| --- | --- |
-| ![Workspace manager](images/screenshots/03-workspace-manager.png) | ![Workspace Quick Switcher](images/screenshots/04-quick-switcher.png) |
-
-**Workspace checkpoints / 工作区恢复点**
-
-![Workspace checkpoints](images/screenshots/05-checkpoints.png)
+Original desktop capture; filenames were redacted for privacy. / 原始桌面实拍截图，文件名已作隐私处理。
 
 ## English
 
