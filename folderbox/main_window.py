@@ -50,7 +50,7 @@ from PySide6.QtWidgets import (
 
 from folderbox.config_manager import ConfigManager
 from folderbox.desktop_layout import recover_window_geometry
-from folderbox.edge_peek import collapsed_position, detect_edge
+from folderbox.edge_peek import detect_edge, safe_collapsed_position
 from folderbox.file_model import FolderFileModel
 from folderbox.file_ops import (
     FileOperationError,
@@ -483,10 +483,17 @@ class MainWindow(QMainWindow):
         if edge is None:
             return
 
+        position = safe_collapsed_position(
+            edge, expanded, available,
+            [other.geometry() for other in QApplication.screens() if other != screen],
+        )
+        if position is None:
+            return
+
         self._edge_peek_expanded_geometry = QRect(expanded)
         self._edge_peek_edge = edge
         self._edge_peek_collapsed = True
-        self.move(collapsed_position(edge, expanded, available))
+        self.move(position)
 
     def ensure_edge_peek_expanded(self) -> None:
         self._edge_peek_timer.stop()
@@ -496,6 +503,20 @@ class MainWindow(QMainWindow):
             self.setGeometry(self._accessible_geometry(self._edge_peek_expanded_geometry))
         self._edge_peek_collapsed = False
         self._edge_peek_edge = None
+
+    def recover_display_geometry(self) -> bool:
+        """Recover an inaccessible Box without showing or unlocking it."""
+        self._edge_peek_timer.stop()
+        if self.isMinimized():
+            return False
+        was_collapsed = self._edge_peek_collapsed
+        previous = self.geometry()
+        self.ensure_edge_peek_expanded()
+        current = self.geometry()
+        screens = QApplication.screens()
+        if screens and not any(screen.availableGeometry().contains(current) for screen in screens):
+            self.setGeometry(self._accessible_geometry(current))
+        return was_collapsed or self.geometry() != previous
 
     def _build_more_menu(self) -> None:
         self.more_menu = QMenu(self)

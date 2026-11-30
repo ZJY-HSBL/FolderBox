@@ -75,3 +75,35 @@ def test_window_restores_at_screen_origin(tmp_path) -> None:
     assert window.geometry().topLeft() == origin
     window.close()
     app.processEvents()
+
+
+def test_display_recovery_keeps_hidden_locked_box_accessible(tmp_path) -> None:
+    app = QApplication.instance() or QApplication([])
+    screen = app.primaryScreen().availableGeometry()
+    window = MainWindow(ConfigManager(tmp_path / "config.json"))
+    window._apply_locked(True)
+    window.hide()
+    window.move(screen.right() + 500, screen.bottom() + 500)
+
+    assert window.recover_display_geometry()
+    assert screen.contains(window.geometry())
+    assert not window.isVisible()
+    assert window.locked
+    assert not window.recover_display_geometry()
+    window.close()
+    app.processEvents()
+
+
+def test_display_recovery_expands_collapsed_box(tmp_path) -> None:
+    from PySide6.QtCore import QRect
+
+    app = QApplication.instance() or QApplication([])
+    screen = app.primaryScreen().availableGeometry()
+    window = MainWindow(ConfigManager(tmp_path / "config.json"))
+    window._edge_peek_collapsed = True
+    window._edge_peek_expanded_geometry = QRect(screen.right() + 500, screen.top(), 320, 340)
+    assert window.recover_display_geometry()
+    assert not window._edge_peek_collapsed
+    assert screen.contains(window.geometry())
+    window.close()
+    app.processEvents()

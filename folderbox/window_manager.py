@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
-from PySide6.QtCore import QPoint, QRect
+from PySide6.QtCore import QPoint, QRect, QTimer
 from PySide6.QtWidgets import QApplication
 
 from folderbox.config_manager import ConfigManager, DEFAULT_WINDOW_STATE
@@ -34,6 +34,37 @@ class WindowManager:
         self.windows: list[MainWindow] = []
         self._workspace_change_listeners: list[Callable[[], None]] = []
         self.app.aboutToQuit.connect(self.save_window_states)
+        self._display_recovery_timer: QTimer | None = None
+        if isinstance(self.app, QApplication):
+            self._display_recovery_timer = QTimer(self.app)
+            self._display_recovery_timer.setSingleShot(True)
+            self._display_recovery_timer.setInterval(250)
+            self._display_recovery_timer.timeout.connect(self._recover_display_layout)
+            self.app.screenAdded.connect(self._on_screen_added)
+            self.app.screenRemoved.connect(self._schedule_display_recovery)
+            self.app.primaryScreenChanged.connect(self._schedule_display_recovery)
+            for screen in self.app.screens():
+                self._connect_display_screen(screen)
+
+    def _connect_display_screen(self, screen) -> None:
+        screen.geometryChanged.connect(self._schedule_display_recovery)
+        screen.availableGeometryChanged.connect(self._schedule_display_recovery)
+
+    def _on_screen_added(self, screen) -> None:
+        self._connect_display_screen(screen)
+        self._schedule_display_recovery()
+
+    def _schedule_display_recovery(self, *_args) -> None:
+        if self._display_recovery_timer is not None:
+            self._display_recovery_timer.start()
+
+    def _recover_display_layout(self) -> None:
+        changed = False
+        for window in self.windows:
+            if window.recover_display_geometry():
+                changed = True
+        if changed:
+            self.save_window_states()
 
     def restore_windows(self) -> None:
         active_workspace = str(self.config.get("active_workspace", "") or "")

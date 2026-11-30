@@ -467,3 +467,26 @@ def test_normalized_workspace_preserves_zero_and_negative_coordinates(tmp_path) 
     manager = WindowManager(FakeApp(), ConfigManager(tmp_path / "config.json"))
     states = manager._normalize_window_states([{"x": 0, "y": 0}, {"x": -1280, "y": 0}])
     assert [(state["x"], state["y"]) for state in states] == [(0, 0), (-1280, 0)]
+
+
+def test_display_recovery_persists_only_changed_layout(tmp_path) -> None:
+    manager = WindowManager(FakeApp(), ConfigManager(tmp_path / "config.json"))
+    saved = []
+    recovered = []
+
+    class DisplayWindow:
+        def __init__(self, changed):
+            self.changed = changed
+
+        def recover_display_geometry(self):
+            recovered.append(self.changed)
+            return self.changed
+
+    manager.save_window_states = lambda: saved.append(True)
+    manager.windows = [DisplayWindow(False), DisplayWindow(True)]
+    manager._recover_display_layout()
+    assert recovered == [False, True]
+    assert saved == [True]
+    manager.windows = [DisplayWindow(False)]
+    manager._recover_display_layout()
+    assert saved == [True]
