@@ -1,9 +1,12 @@
 """Capture real FolderBox Qt widgets with synthetic demo files on Windows CI."""
 
+import base64
+import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from PySide6.QtCore import QCoreApplication, QEvent
+from PySide6.QtCore import QCoreApplication, QEvent, Qt
+from PySide6.QtGui import QFont, QFontDatabase, QFontMetrics, QRawFont
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
@@ -17,6 +20,27 @@ from folderbox.window_manager import WindowManager
 OUTPUT = Path(__file__).resolve().parents[1] / "images" / "screenshots"
 
 
+def configure_font(app: QApplication) -> None:
+    if app.platformName() != "windows":
+        raise RuntimeError(f"Expected native Windows Qt platform, got {app.platformName()}")
+    candidates = ["Microsoft YaHei UI", "Microsoft YaHei", "SimSun"]
+    font_file = os.environ.get("FOLDERBOX_CAPTURE_FONT")
+    if font_file:
+        font_id = QFontDatabase.addApplicationFont(font_file)
+        if font_id >= 0:
+            candidates.extend(QFontDatabase.applicationFontFamilies(font_id))
+    for family in candidates:
+        font = QFont(family, 10)
+        raw = QRawFont.fromFont(font)
+        if raw.isValid() and all(raw.supportsCharacter(ord(char)) for char in "FolderBox 文件夹管理恢复点"):
+            app.setFont(font)
+            if not all(QFontMetrics(app.font()).inFont(char) for char in "FolderBox 文件夹管理恢复点"):
+                continue
+            print(f"Native Qt platform: {app.platformName()}; font: {raw.familyName()}")
+            return
+    raise RuntimeError("No verified font with both Latin and Simplified Chinese glyphs")
+
+
 def capture(widget, filename: str) -> None:
     widget.show()
     QApplication.processEvents()
@@ -25,12 +49,18 @@ def capture(widget, filename: str) -> None:
     if pixmap.isNull() or not pixmap.save(str(OUTPUT / filename), "PNG"):
         raise RuntimeError(f"Could not capture {filename}")
     print(f"{filename}: {pixmap.width()} x {pixmap.height()}")
+    if os.environ.get("FOLDERBOX_CAPTURE_PREVIEW") == "1":
+        # Export only synthetic demo screenshots, for visual review before publication.
+        encoded = base64.b64encode((OUTPUT / filename).read_bytes()).decode("ascii")
+        for start in range(0, len(encoded), 768):
+            print(f"SCREENSHOT_DATA {filename} {encoded[start:start + 768]}")
 
 
 def main() -> None:
     OUTPUT.mkdir(parents=True, exist_ok=True)
     app = QApplication([])
     app.setApplicationName("FolderBox")
+    configure_font(app)
     app.setQuitOnLastWindowClosed(False)
 
     with TemporaryDirectory(prefix="FolderBox-demo-") as temporary:
@@ -57,11 +87,15 @@ def main() -> None:
             QTest.qWait(50)
         if box.file_model.item_count() != 9:
             raise RuntimeError("Demo directory did not load completely")
+        root_index = box.file_model.root_index()
+        for row in range(9):
+            index = box.file_model.model.index(row, 0, root_index)
+            icon = index.data(Qt.ItemDataRole.DecorationRole)
+            if icon is None or icon.isNull() or icon.pixmap(32, 32).isNull():
+                raise RuntimeError(f"Missing native file icon at row {row}")
         capture(box, "01-icon-view.png")
 
         box.toggle_view_mode()
-        box._apply_theme_mode("dark")
-        box._apply_accent_color("#8b5cf6")
         capture(box, "02-detail-view.png")
 
         manager.save_workspace("Research")
