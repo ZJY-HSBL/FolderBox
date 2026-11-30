@@ -446,6 +446,8 @@ class WindowManager:
         return checkpoint_id
 
     def restore_workspace_checkpoint(self, name: str, checkpoint_id: str) -> bool:
+        if self.has_pending_file_tasks():
+            return False
         clean_name = name.strip()
         clean_id = checkpoint_id.strip()
         if clean_name not in self.workspace_names() or not clean_id:
@@ -645,7 +647,16 @@ class WindowManager:
         self.config.set("windows", states)
         self.config.save()
 
+    def has_pending_file_tasks(self) -> bool:
+        return any(
+            window.has_pending_file_task()
+            for window in self.windows
+            if hasattr(window, "has_pending_file_task")
+        )
+
     def load_workspace(self, name: str) -> bool:
+        if self.has_pending_file_tasks():
+            return False
         clean_name = name.strip()
         workspaces = self.config.get("workspaces", {})
         if not clean_name or not isinstance(workspaces, dict):
@@ -746,9 +757,12 @@ class WindowManager:
         self._notify_workspace_change()
         return True
 
-    def quit(self) -> None:
+    def quit(self) -> bool:
+        if self.has_pending_file_tasks():
+            return False
         self.save_window_states()
         self.app.quit()
+        return True
 
     def _normalize_window_states(self, raw_states: Any) -> list[dict[str, Any]]:
         if not isinstance(raw_states, list):

@@ -3,6 +3,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 from PySide6.QtCore import (
     QItemSelectionModel,
@@ -76,6 +77,7 @@ from folderbox.utils import format_exception, path_exists
 
 
 FOLDERBOX_CLIPBOARD_ACTION = "application/x-folderbox-action"
+FOLDERBOX_CLIPBOARD_TOKEN = "application/x-folderbox-token"
 
 
 TEXT = {
@@ -142,6 +144,7 @@ class MainWindow(QMainWindow):
         self._history_index = -1
         self.thread_pool = QThreadPool.globalInstance()
         self._file_task: FunctionTask | None = None
+        self._file_task_completing = False
         self._file_task_action = ""
         self._file_task_on_finished: Callable[[object], None] | None = None
         self._drag_offset: QPoint | None = None
@@ -1042,6 +1045,7 @@ class MainWindow(QMainWindow):
         mime_data = QMimeData()
         mime_data.setUrls([QUrl.fromLocalFile(path) for path in paths])
         mime_data.setData(FOLDERBOX_CLIPBOARD_ACTION, action.encode("ascii"))
+        mime_data.setData(FOLDERBOX_CLIPBOARD_TOKEN, uuid4().hex.encode("ascii"))
         QApplication.clipboard().setMimeData(mime_data)
 
     def _clipboard_action(self) -> str:
@@ -1054,11 +1058,12 @@ class MainWindow(QMainWindow):
         )
         return action if action in {"copy", "move"} else "copy"
 
-    def _owns_clipboard(self, paths: list[str]) -> bool:
-        return self.clipboard_paths(existing_only=False) == paths and self._clipboard_action() in {
-            "copy",
-            "move",
-        }
+    def _clipboard_token(self) -> bytes:
+        mime_data = QApplication.clipboard().mimeData()
+        return bytes(mime_data.data(FOLDERBOX_CLIPBOARD_TOKEN)) if mime_data else b""
+
+    def _owns_move_clipboard(self, token: bytes) -> bool:
+        return bool(token) and self._clipboard_token() == token and self._clipboard_action() == "move"
 
     def copy_selected(self) -> None:
         paths = self.selected_paths()
@@ -1103,13 +1108,16 @@ class MainWindow(QMainWindow):
                 destination = target_path
         self._transfer_paths_to_folder(paths, destination, "拖入复制", move=False)
 
+    def has_pending_file_task(self) -> bool:
+        return self._file_task is not None or self._file_task_completing
+
     def _start_file_task(
         self,
         task: FunctionTask,
         action_name: str,
         on_finished: Callable[[object], None],
     ) -> None:
-        if self._file_task is not None:
+        if self.has_pending_file_task():
             self.status_label.setText("已有文件操作正在进行")
             return
 
@@ -1127,8 +1135,12 @@ class MainWindow(QMainWindow):
         self._file_task = None
         self._file_task_action = ""
         self._file_task_on_finished = None
-        if callback is not None:
-            callback(result)
+        self._file_task_completing = True
+        try:
+            if callback is not None:
+                callback(result)
+        finally:
+            self._file_task_completing = False
 
     @Slot(str)
     def _on_file_task_failed(self, message: str) -> None:
@@ -1136,8 +1148,12 @@ class MainWindow(QMainWindow):
         self._file_task = None
         self._file_task_action = ""
         self._file_task_on_finished = None
-        self.show_error(f"{action_name}失败", message)
-        self.update_folder_state(f"{action_name}失败")
+        self._file_task_completing = True
+        try:
+            self.show_error(f"{action_name}失败", message)
+            self.update_folder_state(f"{action_name}失败")
+        finally:
+            self._file_task_completing = False
 
     def _transfer_paths_to_folder(
         self,
@@ -1146,6 +1162,7 @@ class MainWindow(QMainWindow):
         action_name: str,
         move: bool,
     ) -> None:
+        clipboard_token = self._clipboard_token() if move else b""
         operation = move_items if move else copy_items
         task = FunctionTask(operation, list(paths), destination)
         self._start_file_task(
@@ -1155,7 +1172,7 @@ class MainWindow(QMainWindow):
                 result,
                 action_name,
                 move,
-                list(paths),
+                clipboard_token,
             ),
         )
 
@@ -1164,12 +1181,12 @@ class MainWindow(QMainWindow):
         result: object,
         action_name: str,
         move: bool,
-        original_paths: list[str],
+        clipboard_token: bytes,
     ) -> None:
         completed, failures = result
         self.refresh_current_folder()
 
-        if move and self._owns_clipboard(original_paths):
+        if move and self._owns_move_clipboard(clipboard_token):
             failed_paths = [str(path) for path, _ in failures]
             if failed_paths:
                 self._set_clipboard_paths(failed_paths, "move")
@@ -1438,6 +1455,10 @@ class MainWindow(QMainWindow):
         self.update_path_label()
 
     def closeEvent(self, event: QCloseEvent) -> None:
+        if self.has_pending_file_task():
+            self.status_label.setText("文件操作尚未结束，请完成后再关闭 Box")
+            event.ignore()
+            return
         state = self.snapshot_state()
         try:
             if self.manager and hasattr(self.manager, "unregister_window"):

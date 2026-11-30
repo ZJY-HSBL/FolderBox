@@ -1,4 +1,5 @@
 import os
+from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -119,5 +120,60 @@ def test_window_constructs_with_malformed_initial_state(tmp_path) -> None:
     assert window.icon_size == 40
     assert window.background_opacity == 0.72
     assert not window.locked
+    window.close()
+    app.processEvents()
+
+
+def test_busy_box_rejects_close_until_completion(tmp_path) -> None:
+    from PySide6.QtGui import QCloseEvent
+
+    app = QApplication.instance() or QApplication([])
+    window = MainWindow(ConfigManager(tmp_path / "config.json"))
+    window._file_task_completing = True
+    event = QCloseEvent()
+    window.closeEvent(event)
+    assert not event.isAccepted()
+    assert window.has_pending_file_task()
+    window._file_task_completing = False
+    assert window.close()
+    app.processEvents()
+
+
+def test_old_move_does_not_clear_new_clipboard_selection(tmp_path) -> None:
+    app = QApplication.instance() or QApplication([])
+    window = MainWindow(ConfigManager(tmp_path / "config.json"))
+    path = tmp_path / "file.txt"
+    path.write_text("content", encoding="utf-8")
+    paths = [str(path)]
+    try:
+        window._set_clipboard_paths(paths, "move")
+        previous = window._clipboard_token()
+        assert previous
+        window._set_clipboard_paths(paths, "copy")
+        window._finish_transfer(([path], []), "移动", True, previous)
+        assert window._clipboard_action() == "copy"
+        assert [Path(item) for item in window.clipboard_paths()] == [path]
+
+        window._set_clipboard_paths(paths, "move")
+        current = window._clipboard_token()
+        assert current and current != previous
+        window._finish_transfer(([path], []), "移动", True, previous)
+        assert window._clipboard_token() == current
+        window._finish_transfer(([path], []), "移动", True, current)
+        assert not window.clipboard_paths()
+    finally:
+        app.clipboard().clear()
+        window.close()
+        app.processEvents()
+
+
+def test_task_completion_callback_remains_busy(tmp_path) -> None:
+    app = QApplication.instance() or QApplication([])
+    window = MainWindow(ConfigManager(tmp_path / "config.json"))
+    observed = []
+    window._file_task_on_finished = lambda result: observed.append(window.has_pending_file_task())
+    window._on_file_task_finished(None)
+    assert observed == [True]
+    assert not window.has_pending_file_task()
     window.close()
     app.processEvents()
