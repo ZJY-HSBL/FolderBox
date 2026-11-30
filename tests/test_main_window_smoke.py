@@ -177,3 +177,27 @@ def test_task_completion_callback_remains_busy(tmp_path) -> None:
     assert not window.has_pending_file_task()
     window.close()
     app.processEvents()
+
+
+def test_managed_box_close_disposes_window_and_file_model(tmp_path) -> None:
+    from PySide6.QtCore import QCoreApplication, QEvent
+    from shiboken6 import isValid
+
+    from folderbox.window_manager import WindowManager
+
+    app = QApplication.instance() or QApplication([])
+    manager = WindowManager(app, ConfigManager(tmp_path / "config.json"))
+    window = manager.create_window(show=False)
+    model = window.file_model.model
+    assert model.parent() is window
+    window._file_task_completing = True
+    assert not window.close()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    assert isValid(window) and isValid(model)
+    assert window in manager.windows
+    window._file_task_completing = False
+    assert window.close()
+    assert window not in manager.windows
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    assert not isValid(window)
+    assert not isValid(model)

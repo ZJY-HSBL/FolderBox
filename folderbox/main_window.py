@@ -138,7 +138,7 @@ class MainWindow(QMainWindow):
         self.manager = manager
         self.initial_state = normalize_box_state(initial_state) if initial_state else {}
         self.instance_offset = instance_offset
-        self.file_model = FolderFileModel()
+        self.file_model = FolderFileModel(self)
         self.current_folder = ""
         self._history: list[str] = []
         self._history_index = -1

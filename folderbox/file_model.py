@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import QDir, QModelIndex, Qt
+from PySide6.QtCore import QDir, QModelIndex, QObject, Qt
 from PySide6.QtWidgets import QFileSystemModel
 
 
@@ -16,8 +16,8 @@ def name_filter_pattern(query: str) -> str | None:
 
 
 class FolderFileModel:
-    def __init__(self) -> None:
-        self.model = QFileSystemModel()
+    def __init__(self, parent: QObject | None = None) -> None:
+        self.model = QFileSystemModel(parent)
         self.model.setReadOnly(False)
         self.model.setFilter(QDir.AllEntries | QDir.NoDotAndDotDot)
         self.model.setNameFilterDisables(False)
