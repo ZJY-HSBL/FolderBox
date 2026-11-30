@@ -2,12 +2,6 @@ name: Capture README screenshots
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - feat/readme-native-capture
-    paths:
-      - scripts/capture_readme.py
-      - .github/workflows/readme-screenshots.yml
 
 permissions:
   contents: read
@@ -32,7 +26,6 @@ jobs:
       - name: Capture real running Qt widgets
         env:
           QT_QPA_PLATFORM: "windows:fontengine=freetype"
-          FOLDERBOX_CAPTURE_PREVIEW: "1"
         run: python scripts/capture_readme.py
       - name: Upload screenshot artifact
         uses: actions/upload-artifact@v4

@@ -41,6 +41,10 @@ Original desktop capture; filenames were redacted for privacy. / 原始桌面实
 
 The following screenshots were captured from real FolderBox widgets running on Windows CI with synthetic demo data and verified readable fonts. / 以下截图来自 Windows CI 中实际运行的 FolderBox 窗口，采用演示数据，已检查字体显示。
 
+| Icon view / 图标视图 | Detail view / 详细信息视图 |
+| --- | --- |
+| ![Running FolderBox icon view](images/screenshots/01-icon-view.png) | ![Running FolderBox detail view](images/screenshots/02-detail-view.png) |
+
 | Workspace manager / 工作区管理 | Quick Switcher / 快速切换 |
 | --- | --- |
 | ![Workspace manager](images/screenshots/03-workspace-manager.png) | ![Workspace Quick Switcher](images/screenshots/04-quick-switcher.png) |
