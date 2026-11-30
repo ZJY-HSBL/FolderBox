@@ -107,3 +107,17 @@ def test_display_recovery_expands_collapsed_box(tmp_path) -> None:
     assert screen.contains(window.geometry())
     window.close()
     app.processEvents()
+
+
+def test_window_constructs_with_malformed_initial_state(tmp_path) -> None:
+    app = QApplication.instance() or QApplication([])
+    window = MainWindow(
+        ConfigManager(tmp_path / "config.json"),
+        initial_state={"x": [], "width": 10**40, "icon_size": float("inf"),
+                       "background_opacity": float("nan"), "locked": "false"},
+    )
+    assert window.icon_size == 40
+    assert window.background_opacity == 0.72
+    assert not window.locked
+    window.close()
+    app.processEvents()
