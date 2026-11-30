@@ -1,16 +1,10 @@
 name: Capture README screenshots
 
 on:
-  push:
-    branches:
-      - "docs/readme-refresh"
-    paths:
-      - "scripts/capture_readme.py"
-      - ".github/workflows/readme-screenshots.yml"
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   capture:
@@ -33,15 +27,3 @@ jobs:
           name: FolderBox-readme-screenshots
           path: images/screenshots/*.png
           if-no-files-found: error
-      - name: Commit screenshots to documentation branch
-        if: github.ref == 'refs/heads/docs/readme-refresh'
-        shell: pwsh
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add images/screenshots
-          if (git diff --cached --quiet) { exit 0 }
-          git commit -m "Capture FolderBox runtime screenshots on Windows CI"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          git push origin HEAD:docs/readme-refresh
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
