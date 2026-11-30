@@ -94,10 +94,12 @@ def placement_position(
     screen: QRect,
     margin: int = 0,
 ) -> QPoint:
-    left = screen.left() + margin
-    right = screen.left() + screen.width() - current.width() - margin
-    top = screen.top() + margin
-    bottom = screen.top() + screen.height() - current.height() - margin
+    margin_x = min(max(0, margin), max(0, (screen.width() - current.width()) // 2))
+    margin_y = min(max(0, margin), max(0, (screen.height() - current.height()) // 2))
+    left = screen.left() + margin_x
+    right = max(left, screen.left() + screen.width() - current.width() - margin_x)
+    top = screen.top() + margin_y
+    bottom = max(top, screen.top() + screen.height() - current.height() - margin_y)
 
     if placement == "left":
         return QPoint(left, max(top, min(current.y(), bottom)))
@@ -109,8 +111,8 @@ def placement_position(
         return QPoint(max(left, min(current.x(), right)), bottom)
     if placement == "center":
         return QPoint(
-            screen.left() + (screen.width() - current.width()) // 2,
-            screen.top() + (screen.height() - current.height()) // 2,
+            screen.left() + max(0, (screen.width() - current.width()) // 2),
+            screen.top() + max(0, (screen.height() - current.height()) // 2),
         )
     raise ValueError(f"Unknown placement: {placement}")
 
@@ -126,35 +128,45 @@ def layout_rectangles(
     if count <= 0:
         return []
 
+    if mode not in {"grid", "columns", "rows", "cascade"}:
+        raise ValueError(f"Unknown layout mode: {mode}")
+
+    gap = max(0, gap)
     if cascade_size is None:
         cascade_size = QSize(420, 520)
 
-    max_columns = max(1, (screen.width() - gap) // (320 + gap))
-    max_rows = max(1, (screen.height() - gap) // (340 + gap))
+    max_columns = max(0, (screen.width() - gap) // (320 + gap))
+    max_rows = max(0, (screen.height() - gap) // (340 + gap))
+
+    # Qt enforces a minimum Box size. If tiling cannot fit, use a
+    # bounded cascade instead of returning invalid or off-screen cells.
+    if mode == "cascade" or count > max_columns * max_rows:
+        width = max(320, min(cascade_size.width(), screen.width() - gap * 2))
+        height = max(340, min(cascade_size.height(), screen.height() - gap * 2))
+        margin_x = min(gap, max(0, (screen.width() - width) // 2))
+        margin_y = min(gap, max(0, (screen.height() - height) // 2))
+        min_x = screen.left() + margin_x
+        min_y = screen.top() + margin_y
+        max_x = max(min_x, screen.right() - width + 1 - margin_x)
+        max_y = max(min_y, screen.bottom() - height + 1 - margin_y)
+        step = 28
+        return [
+            QRect(min(min_x + index * step, max_x),
+                  min(min_y + index * step, max_y), width, height)
+            for index in range(count)
+        ]
 
     if mode == "grid":
-        columns = min(max_columns, max(1, math.ceil(math.sqrt(count))))
-        rows = max(1, math.ceil(count / columns))
+        # A square-like grid may exceed the row capacity on wide screens.
+        minimum_columns = math.ceil(count / max_rows)
+        columns = max(minimum_columns, min(max_columns, math.ceil(math.sqrt(count))))
+        rows = math.ceil(count / columns)
     elif mode == "columns":
         columns = min(count, max_columns)
-        rows = max(1, math.ceil(count / columns))
-    elif mode == "rows":
-        rows = min(count, max_rows)
-        columns = max(1, math.ceil(count / rows))
-    elif mode == "cascade":
-        width = min(cascade_size.width(), max(320, screen.width() - gap * 2))
-        height = min(cascade_size.height(), max(340, screen.height() - gap * 2))
-        max_x = max(screen.left() + gap, screen.right() - width + 1 - gap)
-        max_y = max(screen.top() + gap, screen.bottom() - height + 1 - gap)
-        step = 28
-        rectangles: list[QRect] = []
-        for index in range(count):
-            x = min(screen.left() + gap + index * step, max_x)
-            y = min(screen.top() + gap + index * step, max_y)
-            rectangles.append(QRect(x, y, width, height))
-        return rectangles
+        rows = math.ceil(count / columns)
     else:
-        raise ValueError(f"Unknown layout mode: {mode}")
+        rows = min(count, max_rows)
+        columns = math.ceil(count / rows)
 
     usable_width = max(1, screen.width() - gap * (columns + 1))
     usable_height = max(1, screen.height() - gap * (rows + 1))

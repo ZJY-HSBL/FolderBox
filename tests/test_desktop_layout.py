@@ -1,3 +1,5 @@
+import pytest
+
 from PySide6.QtCore import QPoint, QRect, QSize
 
 from folderbox.desktop_layout import (
@@ -138,3 +140,47 @@ def test_restore_without_available_screens_keeps_geometry() -> None:
 def test_tiny_screen_preserves_minimum_size_and_accessible_top_left() -> None:
     screen = QRect(100, 200, 200, 180)
     assert recover_window_geometry(QRect(900, 900, 420, 520), [screen]) == QRect(100, 200, 320, 340)
+
+
+@pytest.mark.parametrize("mode", ["grid", "columns", "rows"])
+def test_layout_uses_feasible_tiles_on_wide_screen(mode) -> None:
+    screen = QRect(-1600, 40, 1600, 400)
+    rectangles = layout_rectangles(mode, 4, screen)
+    assert len(rectangles) == 4
+    for index, rect in enumerate(rectangles):
+        assert rect.width() >= 320
+        assert rect.height() >= 340
+        assert screen.contains(rect)
+        assert all(not rect.intersects(other) for other in rectangles[:index])
+
+
+@pytest.mark.parametrize("mode", ["grid", "columns", "rows", "cascade"])
+def test_over_capacity_layout_keeps_minimum_size_and_screen_bounds(mode) -> None:
+    screen = QRect(-1280, 30, 800, 600)
+    rectangles = layout_rectangles(mode, 50, screen)
+    assert len(rectangles) == 50
+    assert all(screen.contains(rect) for rect in rectangles)
+    assert all(rect.width() >= 320 and rect.height() >= 340 for rect in rectangles)
+    assert len({(rect.x(), rect.y()) for rect in rectangles}) > 1
+
+
+@pytest.mark.parametrize("mode", ["grid", "columns", "rows", "cascade"])
+def test_tiny_screen_layout_anchors_minimum_size(mode) -> None:
+    screen = QRect(-300, 100, 200, 180)
+    rectangles = layout_rectangles(mode, 3, screen)
+    assert rectangles == [QRect(-300, 100, 320, 340)] * 3
+
+
+@pytest.mark.parametrize("placement", ["left", "right", "top", "bottom", "center"])
+def test_placement_of_oversized_box_keeps_accessible_origin(placement) -> None:
+    screen = QRect(-300, 100, 200, 180)
+    current = QRect(800, 900, 420, 520)
+    assert placement_position(placement, current, screen, margin=8) == screen.topLeft()
+
+
+def test_layout_large_gap_does_not_generate_invalid_rectangles() -> None:
+    screen = QRect(0, 0, 640, 480)
+    rectangles = layout_rectangles("grid", 3, screen, gap=1000)
+    assert len(rectangles) == 3
+    assert all(screen.contains(rect) for rect in rectangles)
+    assert all(rect.width() >= 320 and rect.height() >= 340 for rect in rectangles)
