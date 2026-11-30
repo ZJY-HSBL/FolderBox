@@ -1,0 +1,29 @@
+name: Capture README screenshots
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  capture:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install FolderBox
+        run: python -m pip install -e .
+      - name: Capture real running Qt widgets
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python scripts/capture_readme.py
+      - name: Upload screenshot artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: FolderBox-readme-screenshots
+          path: images/screenshots/*.png
+          if-no-files-found: error
