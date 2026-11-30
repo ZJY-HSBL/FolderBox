@@ -7,11 +7,11 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
-from PySide6.QtCore import QPoint
+from PySide6.QtCore import QPoint, QRect
 from PySide6.QtWidgets import QApplication
 
 from folderbox.config_manager import ConfigManager, DEFAULT_WINDOW_STATE
-from folderbox.desktop_layout import layout_rectangles, placement_position, snapped_position
+from folderbox.desktop_layout import best_screen_geometry, layout_rectangles, placement_position, snapped_position
 from folderbox.main_window import MainWindow
 from folderbox.utils import path_exists
 from folderbox.workspace_io import (
@@ -187,21 +187,23 @@ class WindowManager:
         if not self.is_snap_enabled():
             return desired
 
-        screen = window.screen() or self.app.primaryScreen()
+        current = window.screen() or self.app.primaryScreen()
+        screens = self.app.screens()
+        ordered = ([current] if current is not None else []) + [
+            screen for screen in screens if screen != current
+        ]
+        screen = best_screen_geometry(
+            QRect(desired, window.size()), [item.availableGeometry() for item in ordered]
+        )
         if screen is None:
             return desired
 
         peers = [
             other.geometry()
             for other in self.windows
-            if other is not window and other.isVisible()
+            if other is not window and other.isVisible() and screen.intersects(other.geometry())
         ]
-        return snapped_position(
-            desired,
-            window.size(),
-            screen.availableGeometry(),
-            peers,
-        )
+        return snapped_position(desired, window.size(), screen, peers)
 
     def place_window(self, window: MainWindow, placement: str) -> bool:
         if hasattr(window, "ensure_edge_peek_expanded"):
@@ -731,8 +733,8 @@ class WindowManager:
             states.append(
                 {
                     "folder": folder,
-                    "x": int(item.get("x", DEFAULT_WINDOW_STATE["x"]) or DEFAULT_WINDOW_STATE["x"]),
-                    "y": int(item.get("y", DEFAULT_WINDOW_STATE["y"]) or DEFAULT_WINDOW_STATE["y"]),
+                    "x": int(item["x"]) if item.get("x") is not None else DEFAULT_WINDOW_STATE["x"],
+                    "y": int(item["y"]) if item.get("y") is not None else DEFAULT_WINDOW_STATE["y"],
                     "width": int(
                         item.get("width", DEFAULT_WINDOW_STATE["width"])
                         or DEFAULT_WINDOW_STATE["width"]

@@ -63,3 +63,15 @@ def test_main_window_builds_product_chrome(tmp_path) -> None:
 
     window.close()
     app.processEvents()
+
+
+def test_window_restores_at_screen_origin(tmp_path) -> None:
+    app = QApplication.instance() or QApplication([])
+    origin = app.primaryScreen().availableGeometry().topLeft()
+    window = MainWindow(
+        ConfigManager(tmp_path / "config.json"),
+        initial_state={"x": origin.x(), "y": origin.y(), "width": 320, "height": 340},
+    )
+    assert window.geometry().topLeft() == origin
+    window.close()
+    app.processEvents()

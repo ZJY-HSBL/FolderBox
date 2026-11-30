@@ -1,6 +1,8 @@
 from PySide6.QtCore import QPoint, QRect, QSize
 
-from folderbox.desktop_layout import layout_rectangles, placement_position, snapped_position
+from folderbox.desktop_layout import (
+    best_screen_geometry, layout_rectangles, placement_position, recover_window_geometry, snapped_position,
+)
 
 
 def test_snaps_to_screen_left_edge() -> None:
@@ -98,3 +100,41 @@ def test_unknown_layout_mode_is_rejected() -> None:
         assert "Unknown layout mode" in str(exc)
     else:
         raise AssertionError("Expected unknown layout mode to fail")
+
+
+def test_restore_preserves_zero_and_negative_coordinates() -> None:
+    primary = QRect(0, 0, 1920, 1040)
+    secondary = QRect(-1280, 0, 1280, 984)
+    for original in (QRect(0, 0, 420, 520), QRect(-1280, 0, 420, 520)):
+        assert recover_window_geometry(original, [primary, secondary]) == original
+
+
+def test_restore_recovers_nearly_offscreen_window() -> None:
+    screen = QRect(0, 0, 1280, 720)
+    original = QRect(1275, 710, 420, 520)
+    restored = recover_window_geometry(original, [screen])
+    assert restored == QRect(860, 200, 420, 520)
+    assert screen.contains(restored)
+
+
+def test_restore_missing_monitor_and_oversized_window() -> None:
+    primary = QRect(0, 40, 1024, 700)
+    restored = recover_window_geometry(QRect(-2000, -100, 1600, 1200), [primary])
+    assert restored == primary
+
+
+def test_screen_selection_uses_desired_geometry_overlap() -> None:
+    primary = QRect(0, 0, 1920, 1040)
+    secondary = QRect(1920, 0, 1280, 984)
+    assert best_screen_geometry(QRect(1800, 80, 420, 520), [primary, secondary]) == secondary
+    assert best_screen_geometry(QRect(-2000, 0, 420, 520), [primary, secondary]) == primary
+
+
+def test_restore_without_available_screens_keeps_geometry() -> None:
+    original = QRect(-120, 0, 420, 520)
+    assert recover_window_geometry(original, []) == original
+
+
+def test_tiny_screen_preserves_minimum_size_and_accessible_top_left() -> None:
+    screen = QRect(100, 200, 200, 180)
+    assert recover_window_geometry(QRect(900, 900, 420, 520), [screen]) == QRect(100, 200, 320, 340)

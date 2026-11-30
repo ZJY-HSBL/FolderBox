@@ -49,6 +49,7 @@ from PySide6.QtWidgets import (
 )
 
 from folderbox.config_manager import ConfigManager
+from folderbox.desktop_layout import recover_window_geometry
 from folderbox.edge_peek import collapsed_position, detect_edge
 from folderbox.file_model import FolderFileModel
 from folderbox.file_ops import (
@@ -367,22 +368,24 @@ class MainWindow(QMainWindow):
         self.file_model.model.layoutChanged.connect(lambda *_: self.update_folder_state())
 
     def _restore_window_state(self) -> None:
-        x = int(self.initial_state.get("x", 200) or 200)
-        y = int(self.initial_state.get("y", 200) or 200)
+        x = int(self.initial_state["x"]) if self.initial_state.get("x") is not None else 200
+        y = int(self.initial_state["y"]) if self.initial_state.get("y") is not None else 200
         width = max(320, int(self.initial_state.get("width", 420) or 420))
         height = max(340, int(self.initial_state.get("height", 520) or 520))
         if not self.initial_state and self.instance_offset:
             x += self.instance_offset * 36
             y += self.instance_offset * 36
-        geometry = QRect(x, y, width, height)
+        self.setGeometry(self._accessible_geometry(QRect(x, y, width, height)))
+
+    def _accessible_geometry(self, geometry: QRect) -> QRect:
+        primary = QApplication.primaryScreen()
         screens = QApplication.screens()
-        if screens and not any(screen.availableGeometry().intersects(geometry) for screen in screens):
-            primary = QApplication.primaryScreen()
-            if primary is not None:
-                available = primary.availableGeometry()
-                x = available.left() + 40
-                y = available.top() + 40
-        self.setGeometry(x, y, width, height)
+        ordered = ([primary] if primary is not None else []) + [
+            screen for screen in screens if screen != primary
+        ]
+        return recover_window_geometry(
+            geometry, [screen.availableGeometry() for screen in ordered], self.minimumSize()
+        )
 
     def _initial_background_opacity(self) -> float:
         raw_value = self.initial_state.get("background_opacity", 0.72)
@@ -490,7 +493,7 @@ class MainWindow(QMainWindow):
         if not self._edge_peek_collapsed:
             return
         if self._edge_peek_expanded_geometry is not None:
-            self.setGeometry(self._edge_peek_expanded_geometry)
+            self.setGeometry(self._accessible_geometry(self._edge_peek_expanded_geometry))
         self._edge_peek_collapsed = False
         self._edge_peek_edge = None
 
