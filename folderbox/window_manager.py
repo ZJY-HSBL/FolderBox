@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
-from PySide6.QtCore import QPoint, QRect, QTimer
+from PySide6.QtCore import QPoint, QRect, Qt, QTimer
 from PySide6.QtWidgets import QApplication
 
 from folderbox.config_manager import ConfigManager, DEFAULT_WINDOW_STATE, normalize_box_state
@@ -94,6 +94,7 @@ class WindowManager:
             initial_state=initial_state,
             instance_offset=offset_index,
         )
+        window.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, True)
         self.windows.append(window)
         if show:
             window.show()
