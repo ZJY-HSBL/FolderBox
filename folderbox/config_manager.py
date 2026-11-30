@@ -1,10 +1,13 @@
 from __future__ import annotations
 
 import json
+from copy import deepcopy
 from pathlib import Path
 from typing import Any
 
 from PySide6.QtCore import QStandardPaths
+
+from folderbox.atomic_io import atomic_write_text
 
 
 DEFAULT_WINDOW_STATE: dict[str, Any] = {
@@ -42,61 +45,49 @@ class ConfigManager:
         else:
             root = Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppConfigLocation))
             self.config_path = root / "config.json"
-        self._config: dict[str, Any] = DEFAULT_CONFIG.copy()
+        self._config: dict[str, Any] = deepcopy(DEFAULT_CONFIG)
         self.load()
+
+    @staticmethod
+    def _read_config(path: Path) -> tuple[dict[str, Any], str]:
+        raw = path.read_text(encoding="utf-8")
+        loaded = json.loads(raw)
+        if not isinstance(loaded, dict):
+            raise ValueError("config must be an object")
+        result = deepcopy(DEFAULT_CONFIG)
+        for key, default in DEFAULT_CONFIG.items():
+            value = loaded.get(key, deepcopy(default))
+            if type(value) is not type(default):
+                raise ValueError(f"Invalid config field: {key}")
+            result[key] = value
+        return result, raw
+
+    @property
+    def backup_path(self) -> Path:
+        return self.config_path.with_suffix(self.config_path.suffix + ".bak")
 
     def load(self) -> dict[str, Any]:
         self.config_path.parent.mkdir(parents=True, exist_ok=True)
-        if not self.config_path.exists():
-            return self._config
-
-        try:
-            with self.config_path.open("r", encoding="utf-8") as file:
-                loaded = json.load(file)
-            windows = loaded.get("windows", [])
-            workspaces = loaded.get("workspaces", {})
-            workspace_layouts = loaded.get("workspace_layouts", {})
-            workspace_hotkeys = loaded.get("workspace_hotkeys", {})
-            workspace_checkpoints = loaded.get("workspace_checkpoints", {})
-            active_workspace = loaded.get("active_workspace", "")
-            snap_enabled = loaded.get("snap_enabled", True)
-            if not isinstance(windows, list):
-                raise ValueError("windows must be a list")
-            if not isinstance(workspaces, dict):
-                raise ValueError("workspaces must be an object")
-            if not isinstance(workspace_layouts, dict):
-                raise ValueError("workspace_layouts must be an object")
-            if not isinstance(workspace_hotkeys, dict):
-                raise ValueError("workspace_hotkeys must be an object")
-            if not isinstance(workspace_checkpoints, dict):
-                raise ValueError("workspace_checkpoints must be an object")
-            if not isinstance(active_workspace, str):
-                raise ValueError("active_workspace must be a string")
-            if not isinstance(snap_enabled, bool):
-                raise ValueError("snap_enabled must be a boolean")
-            self._config = {
-                "windows": windows,
-                "workspaces": workspaces,
-                "workspace_layouts": workspace_layouts,
-                "workspace_hotkeys": workspace_hotkeys,
-                "workspace_checkpoints": workspace_checkpoints,
-                "active_workspace": active_workspace,
-                "snap_enabled": snap_enabled,
-            }
-        except (OSError, json.JSONDecodeError, ValueError, AttributeError):
-            self._config = DEFAULT_CONFIG.copy()
+        for path in (self.config_path, self.backup_path):
+            try:
+                self._config, _ = self._read_config(path)
+                return self._config
+            except (OSError, ValueError):
+                continue
+        self._config = deepcopy(DEFAULT_CONFIG)
         return self._config
 
     def save(self) -> None:
         self.config_path.parent.mkdir(parents=True, exist_ok=True)
-        temporary_path = self.config_path.with_suffix(self.config_path.suffix + ".tmp")
         payload = json.dumps(self._config, ensure_ascii=False, indent=2)
         try:
-            temporary_path.write_text(payload, encoding="utf-8")
-            temporary_path.replace(self.config_path)
-        finally:
-            if temporary_path.exists():
-                temporary_path.unlink(missing_ok=True)
+            _, previous = self._read_config(self.config_path)
+        except (OSError, ValueError):
+            # Never replace a good backup with an unreadable primary.
+            pass
+        else:
+            atomic_write_text(self.backup_path, previous)
+        atomic_write_text(self.config_path, payload)
 
     def get(self, key: str, default: Any = None) -> Any:
         return self._config.get(key, default)

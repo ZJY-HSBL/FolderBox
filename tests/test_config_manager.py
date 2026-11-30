@@ -107,3 +107,46 @@ def test_workspace_checkpoints_round_trip(tmp_path) -> None:
     reloaded = ConfigManager(config_path)
 
     assert reloaded.get("workspace_checkpoints") == checkpoints
+
+
+def test_config_recovers_previous_valid_snapshot(tmp_path) -> None:
+    path = tmp_path / "config.json"
+    manager = ConfigManager(path)
+    manager.set("workspaces", {"Research": [{"box_title": "Papers"}]})
+    manager.save()
+    manager.set("workspaces", {"New": [{}]})
+    manager.save()
+    path.write_bytes(b"\xff\xfe")
+
+    recovered = ConfigManager(path)
+    assert recovered.get("workspaces") == {"Research": [{"box_title": "Papers"}]}
+    recovered.save()
+    assert ConfigManager(path).get("workspaces") == recovered.get("workspaces")
+    assert json.loads(recovered.backup_path.read_text(encoding="utf-8"))["workspaces"] == {
+        "Research": [{"box_title": "Papers"}],
+    }
+
+
+def test_missing_primary_recovers_backup(tmp_path) -> None:
+    path = tmp_path / "config.json"
+    manager = ConfigManager(path)
+    manager.set("active_workspace", "Research")
+    manager.save()
+    manager.set("active_workspace", "Other")
+    manager.save()
+    path.unlink()
+    assert ConfigManager(path).get("active_workspace") == "Research"
+
+
+def test_defaults_are_isolated_and_reload_resets(tmp_path) -> None:
+    first = ConfigManager(tmp_path / "first.json")
+    second = ConfigManager(tmp_path / "second.json")
+    first.get("windows").append({"box_title": "Local"})
+    assert second.get("windows") == []
+    assert first.load()["windows"] == []
+
+
+def test_invalid_encoding_without_backup_uses_defaults(tmp_path) -> None:
+    path = tmp_path / "config.json"
+    path.write_bytes(b"\xff")
+    assert ConfigManager(path).get("windows") == []
