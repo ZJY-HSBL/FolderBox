@@ -6,7 +6,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from PySide6.QtCore import QCoreApplication, QEvent, Qt
-from PySide6.QtGui import QFont, QFontDatabase, QFontMetrics, QRawFont
+from PySide6.QtGui import QFont, QFontDatabase, QRawFont
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
@@ -41,9 +41,10 @@ def configure_font(app: QApplication) -> None:
         print(f"Font candidate {family!r}: actual={raw.familyName()!r}; valid={raw.isValid()}; missing={missing}")
         if raw.isValid() and not missing:
             app.setFont(font)
-            if not all(QFontMetrics(app.font()).inFont(char) for char in glyphs):
+            indices = raw.glyphIndexesForString(glyphs)
+            if len(indices) != len(glyphs) or any(index == 0 for index in indices):
                 continue
-            print(f"Qt desktop platform: {platform}; font: {raw.familyName()}")
+            print(f"Qt desktop platform: {platform}; font: {raw.familyName()}; glyph indexes: {indices}")
             return
     raise RuntimeError("No verified font with both Latin and Simplified Chinese glyphs")
 
