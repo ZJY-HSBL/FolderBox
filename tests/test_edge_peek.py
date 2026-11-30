@@ -1,6 +1,6 @@
 from PySide6.QtCore import QPoint, QRect
 
-from folderbox.edge_peek import collapsed_position, detect_edge
+from folderbox.edge_peek import collapsed_position, detect_edge, safe_collapsed_position
 
 
 def test_detects_nearest_screen_edge() -> None:
@@ -35,3 +35,31 @@ def test_unknown_edge_is_rejected() -> None:
         assert "Unknown edge" in str(exc)
     else:
         raise AssertionError("Expected unknown edge to fail")
+
+
+def test_edge_peek_blocks_adjacent_monitor() -> None:
+    screen = QRect(0, 0, 1920, 1040)
+    neighbor = QRect(1920, 0, 1280, 1024)
+    box = QRect(1500, 100, 420, 520)
+    assert safe_collapsed_position("right", box, screen, [neighbor]) is None
+
+
+def test_edge_peek_allows_outer_edge() -> None:
+    screen = QRect(0, 0, 1920, 1040)
+    neighbor = QRect(1920, 0, 1280, 1024)
+    box = QRect(0, 100, 420, 520)
+    assert safe_collapsed_position("left", box, screen, [neighbor]) == QPoint(-410, 100)
+
+
+def test_edge_peek_allows_non_overlapping_neighbor() -> None:
+    screen = QRect(0, 0, 1920, 1040)
+    neighbor = QRect(1920, 800, 1280, 1024)
+    box = QRect(1500, 0, 420, 520)
+    assert safe_collapsed_position("right", box, screen, [neighbor]) == QPoint(1910, 0)
+
+
+def test_edge_peek_blocks_neighbor_above_negative_coordinates() -> None:
+    screen = QRect(-1280, 0, 1280, 984)
+    neighbor = QRect(-1280, -720, 1280, 720)
+    box = QRect(-1000, 0, 420, 520)
+    assert safe_collapsed_position("top", box, screen, [neighbor]) is None

@@ -40,3 +40,18 @@ def collapsed_position(
     if edge == "bottom":
         return QPoint(x, screen.bottom() - strip + 1)
     raise ValueError(f"Unknown edge: {edge}")
+
+
+def safe_collapsed_position(
+    edge: str,
+    geometry: QRect,
+    screen: QRect,
+    other_screens: list[QRect],
+    strip: int = 10,
+) -> QPoint | None:
+    """Do not move a Box into a neighboring display instead of hiding it."""
+    position = collapsed_position(edge, geometry, screen, strip)
+    collapsed = QRect(position, geometry.size())
+    if any(collapsed.intersects(other) for other in other_screens):
+        return None
+    return position
