@@ -1,5 +1,7 @@
 import json
 
+import pytest
+
 from folderbox.workspace_io import (
     WorkspaceFileError,
     build_workspace_payload,
@@ -64,3 +66,38 @@ def test_suggested_workspace_filename_is_windows_safe() -> None:
     assert filename == "FolderBox-Research_ Papers_ _2026_.folderbox-workspace.json"
     assert ":" not in filename
     assert "?" not in filename
+
+
+@pytest.mark.parametrize("field, value", [("version", True), ("version", 1.0), ("name", 123),
+                                          ("layout_mode", [])])
+def test_workspace_import_rejects_invalid_metadata(tmp_path, field, value) -> None:
+    path = tmp_path / "invalid.json"
+    payload = build_workspace_payload("Research", [{}])
+    payload[field] = value
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    with pytest.raises(WorkspaceFileError):
+        read_workspace_file(path)
+
+
+def test_workspace_import_rejects_invalid_encoding(tmp_path) -> None:
+    path = tmp_path / "invalid.json"
+    path.write_bytes(b"\xff")
+    with pytest.raises(WorkspaceFileError):
+        read_workspace_file(path)
+
+
+def test_workspace_export_preserves_existing_file_on_replace_failure(tmp_path, monkeypatch) -> None:
+    from pathlib import Path
+
+    path = tmp_path / "workspace.json"
+    original = build_workspace_payload("Original", [{}])
+    write_workspace_file(path, original)
+
+    def fail_replace(self, target):
+        raise OSError("simulated replacement failure")
+
+    monkeypatch.setattr(Path, "replace", fail_replace)
+    with pytest.raises(OSError, match="simulated"):
+        write_workspace_file(path, build_workspace_payload("New", [{}]))
+    assert read_workspace_file(path)["name"] == "Original"
+    assert list(tmp_path.iterdir()) == [path]

@@ -4,6 +4,8 @@ import json
 from pathlib import Path
 from typing import Any
 
+from folderbox.atomic_io import atomic_write_text
+
 WORKSPACE_EXPORT_FORMAT = "folderbox-workspace"
 WORKSPACE_EXPORT_VERSION = 1
 WORKSPACE_LAYOUT_MODES = {"", "grid", "columns", "rows", "cascade"}
@@ -48,29 +50,29 @@ def build_workspace_payload(
 def write_workspace_file(path: str | Path, payload: dict[str, Any]) -> None:
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(
-        json.dumps(payload, ensure_ascii=False, indent=2),
-        encoding="utf-8",
-    )
+    atomic_write_text(target, json.dumps(payload, ensure_ascii=False, indent=2))
 
 
 def read_workspace_file(path: str | Path) -> dict[str, Any]:
     target = Path(path)
     try:
         raw = json.loads(target.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+    except (OSError, ValueError) as exc:
         raise WorkspaceFileError(f"Unable to read Workspace file: {exc}") from exc
 
     if not isinstance(raw, dict):
         raise WorkspaceFileError("Workspace file root must be an object.")
     if raw.get("format") != WORKSPACE_EXPORT_FORMAT:
         raise WorkspaceFileError("Unsupported Workspace file format.")
-    if raw.get("version") != WORKSPACE_EXPORT_VERSION:
+    if type(raw.get("version")) is not int or raw["version"] != WORKSPACE_EXPORT_VERSION:
         raise WorkspaceFileError("Unsupported Workspace file version.")
 
-    name = str(raw.get("name", "") or "").strip()
+    name = raw.get("name", "")
     windows = raw.get("windows", [])
-    layout_mode = str(raw.get("layout_mode", "") or "")
+    layout_mode = raw.get("layout_mode", "")
+    if not isinstance(name, str) or not isinstance(layout_mode, str):
+        raise WorkspaceFileError("Workspace name and layout mode must be strings.")
+    name = name.strip()
 
     if not name:
         raise WorkspaceFileError("Workspace file has no name.")
