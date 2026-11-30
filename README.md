@@ -232,3 +232,20 @@ Workspace checkpoints are local restore points for Box state. They capture the W
 ### Workspace 恢复点
 
 Workspace 恢复点用于保存本机 Box 状态。恢复点会记录 Workspace 中的 Box 状态和自动布局策略，但不会复制或修改全局快捷键，也不会写入可移植 Workspace 导出文件。
+
+
+### Reliability and display recovery
+
+FolderBox writes configuration and Workspace exports atomically. The local `config.json.bak` retains the previous distinct valid configuration; if the primary configuration is missing or unreadable, FolderBox attempts to recover that backup. This backup protects settings, not the actual files inside Boxes.
+
+On display changes, FolderBox recovers inaccessible windows using the available screen area. Auto-hide is blocked if collapsing a Box would place it on a neighboring screen. When a requested tile layout cannot fit the minimum Box dimensions, FolderBox uses a bounded overlapping cascade instead.
+
+While a file operation or its completion callback is active, closing the affected Box, switching/restoring Workspaces, and exiting from the tray are temporarily blocked. Retry after the operation finishes. Concurrent FolderBox transfers are serialized; ordinary file copies use exclusive destination creation. This is not a substitute for file backups or a system-wide filesystem transaction.
+
+### 可靠性与显示环境恢复
+
+FolderBox 使用原子写入保存配置和 Workspace 导出文件。`config.json.bak` 保留上一份不同的有效配置，主配置缺失或无法读取时尝试从备份恢复。该备份仅保护设置，不备份 Box 内的真实文件。
+
+显示环境发生变化时，FolderBox 根据屏幕可用区域恢复不可访问的窗口。若收起后的窗口会进入相邻显示器，则阻止该次收起。当屏幕无法容纳最小尺寸的平铺窗口时，自动降级为有界层叠排列。
+
+文件操作及其完成回调执行期间，暂时禁止关闭相关 Box、切换或恢复 Workspace 及从托盘退出；任务完成后可重试。FolderBox 内部传输串行化，普通文件复制使用排他创建机制，但这不能代替文件备份，也不提供跨进程文件系统事务保证。

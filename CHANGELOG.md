@@ -2,6 +2,39 @@
 
 All notable changes to FolderBox are documented here.
 
+## [1.12.0] - 2026-11-30
+
+### Added
+
+- Previous distinct configuration backup and recovery when the primary file is missing or unreadable.
+- Event-driven display topology recovery and adjacent-monitor edge-peek protection.
+- File task lifecycle guards and unique clipboard operation identifiers.
+
+### Changed
+
+- Configuration and Workspace exports use atomic replacement; unchanged configuration writes are skipped.
+- Box settings are normalized before restoration or import, preserving zero and negative screen coordinates.
+- Cross-screen snapping uses the desired geometry; restored windows are constrained to available screen space where possible.
+- Automatic layouts use feasible tile dimensions or a bounded overlapping cascade when capacity is exceeded.
+- Internal file transfers serialize destination selection; regular file copies use exclusive creation and attempt to remove partial output on failure.
+- Managed Box windows and their filesystem models are disposed after accepted close.
+
+### Fixed
+
+- Malformed Box settings and invalid Workspace metadata causing restoration/import failures.
+- Duplicate target filenames and stale clipboard selections during overlapping operations.
+- Window positioning, sizing and edge-peek behavior after display changes.
+
+## [1.11.1] - 2026-10-22
+
+### Fixed
+
+- Reject Windows reserved device names with superscript digit variants.
+
+### Changed
+
+- Tighten repository ignore rules for local and generated artifacts.
+
 ## [1.11.0] - 2026-10-08
 
 ### Added

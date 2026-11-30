@@ -1,4 +1,4 @@
 """FolderBox desktop folder visualization tool."""
 
 __app_name__ = "FolderBox"
-__version__ = "1.11.1"
+__version__ = "1.12.0"
