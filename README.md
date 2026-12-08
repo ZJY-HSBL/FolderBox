@@ -4,9 +4,7 @@
 
 # FolderBox
 
-**Real folders. Right on your desktop.**
-
-轻量级 Windows 桌面文件夹容器 · 不搬运文件，不改变目录结构
+Windows desktop folder windows · Windows 桌面文件夹窗口
 
 [![Release](https://img.shields.io/github/v/release/ZJY-HSBL/FolderBox?label=Release)](https://github.com/ZJY-HSBL/FolderBox/releases/latest)
 [![CI](https://github.com/ZJY-HSBL/FolderBox/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ZJY-HSBL/FolderBox/actions/workflows/ci.yml)
@@ -17,7 +15,7 @@
 
 </div>
 
-FolderBox maps real local directories to persistent, movable desktop windows. Open, organize and navigate files without repeatedly opening Explorer.
+FolderBox displays local directories in movable desktop windows and remembers their layout. Files remain in their original locations.
 
 FolderBox 将真实磁盘目录映射为可移动、可缩放、可持久保存的桌面窗口。无需搬动文件，即可在桌面上浏览、整理及访问多个工作目录。
 
@@ -55,7 +53,7 @@ The following screenshots were captured from real FolderBox widgets running on W
 
 ## English
 
-### What makes FolderBox different?
+### Features
 
 FolderBox is a desktop folder portal rather than a replacement for File Explorer. A Box points to an existing directory; it does not duplicate its contents or change its location.
 
