@@ -4,20 +4,14 @@
 
 # FolderBox
 
-Windows desktop folder windows · Windows 桌面文件夹窗口
-
 [![Release](https://img.shields.io/github/v/release/ZJY-HSBL/FolderBox?label=Release)](https://github.com/ZJY-HSBL/FolderBox/releases/latest)
 [![CI](https://github.com/ZJY-HSBL/FolderBox/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ZJY-HSBL/FolderBox/actions/workflows/ci.yml)
-[![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB)](https://www.python.org/)
-[![Platform](https://img.shields.io/badge/Platform-Windows-0078D4)](https://github.com/ZJY-HSBL/FolderBox/releases/latest)
-
-[Download / 下载](#download--下载) · [Screenshots / 截图](#screenshots--实际运行截图) · [English](#english) · [中文](#中文) · [Development / 开发](#development--开发)
 
 </div>
 
-FolderBox displays local directories in movable desktop windows and remembers their layout. Files remain in their original locations.
+FolderBox lets you keep several local folders open as movable, resizable windows on the Windows desktop. It remembers your layout without moving or duplicating the files.
 
-FolderBox 将真实磁盘目录映射为可移动、可缩放、可持久保存的桌面窗口。无需搬动文件，即可在桌面上浏览、整理及访问多个工作目录。
+把常用的本地文件夹放到 Windows 桌面上，可以独立移动、缩放窗口并保存工作区。文件仍然保留在原来的目录中。
 
 ## Download / 下载
 
@@ -74,13 +68,7 @@ FolderBox is a desktop folder portal rather than a replacement for File Explorer
 4. Customize and arrange the Boxes, then save a named Workspace.
 5. Switch Workspaces using the tray or keyboard shortcuts.
 
-### What's new in v1.12.0
-
-- Atomic configuration and Workspace export, recovery from the previous distinct valid configuration, and field-level settings normalization.
-- Serialized internal file transfers, exclusive destination creation for ordinary copies, partial-file cleanup attempts and clipboard ownership protection.
-- Screen-change recovery, cross-monitor snapping, safer edge auto-hide and capacity-aware layouts.
-- Protection against closing a busy Box, switching/restoring Workspaces or exiting from the tray while file tasks are active.
-- Explicit disposal of managed windows and filesystem models after close.
+For changes in v1.12.0, see the [release notes](release-notes/1.12.0.md).
 
 ## 中文
 
@@ -103,13 +91,7 @@ FolderBox is a desktop folder portal rather than a replacement for File Explorer
 4. 将整套布局保存为 Workspace。
 5. 通过托盘或全局快捷键随时切换工作区。
 
-### v1.12.0 更新亮点
-
-- 配置与工作区导出原子写入，异常配置自动容错，保留上一份不同的有效配置备份。
-- 内部文件传输串行化，普通文件复制排他创建，尝试清理复制失败后的残留，防止旧任务误清除新剪贴板。
-- 显示环境变化后的窗口恢复、跨屏吸附、相邻屏幕收起保护及超容量布局降级。
-- 后台文件任务运行期间禁止危险的关闭、切换、恢复与退出操作。
-- 关闭受管理的 Box 后释放窗口和文件系统模型。
+v1.12.0 的文件操作与配置恢复改动见 [版本说明](release-notes/1.12.0.md)。
 
 ## Keyboard shortcuts / 快捷键
 
